@@ -1,0 +1,28 @@
+{
+  "name": "nft-ticketing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NFT ticketing for events with holder signature check-in, capped resale and pull refunds",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "anvil": "anvil",
+    "test:anvil": "bash scripts/test-anvil.sh",
+    "bench:anvil": "bash scripts/test-anvil.sh test/Gas.test.js",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:anvil": "hardhat run scripts/deploy.js --network anvil",
+    "sign": "node scripts/sign-checkin.js"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
+    "@nomicfoundation/hardhat-ethers": "^3.1.3",
+    "@nomicfoundation/hardhat-network-helpers": "^1.1.2",
+    "chai": "^4.5.0",
+    "ethers": "^6.17.0",
+    "hardhat": "^2.29.2"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.6.1"
+  }
+}
