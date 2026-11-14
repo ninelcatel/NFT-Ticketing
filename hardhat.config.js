@@ -19,7 +19,7 @@ module.exports = {
       url: "http://127.0.0.1:8545",
     },
     anvil: {
-      url: "http://127.0.0.1:8545",
+      url: process.env.ANVIL_RPC_URL || "http://127.0.0.1:8545",
       accounts: "remote",
     },
     ...(SEPOLIA_RPC_URL
