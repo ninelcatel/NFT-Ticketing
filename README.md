@@ -2,7 +2,7 @@
 
 Course project for NFT event tickets. Each ticket is an ERC-721 token. The holder signs a message to check in, resale is only possible through the marketplace and capped at face value, and cancelled events pay refunds with a pull pattern.
 
-Contracts live in `contracts/`, tests in `test/`, and local deployment scripts in `scripts/`. The web frontend is not built yet.
+Contracts live in `contracts/`, tests in `test/`, local deployment scripts in `scripts/`, and the web app in `web/`. The frontend is plain HTML, CSS and JavaScript with a vendored ethers v6 bundle, so there is no build step.
 
 ## Setup
 
@@ -44,6 +44,41 @@ This deploys the ticket contract, marketplace, a mock ETH/USD feed and the oracl
 
 For Sepolia, set `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY` and optionally `CHAINLINK_ETH_USD_FEED`, `FEE_RECIPIENT` and `FEE_BPS`. Do not use the mock feed on a public network.
 
+## Web app
+
+The app reads `web/deployments.json` from its own origin. Serve the folder over HTTP:
+
+```bash
+npm run web
+```
+
+It listens on `http://127.0.0.1:8080` by default and copies the ethers UMD bundle from `node_modules` to `web/vendor/`. Override with `WEB_PORT` and `WEB_HOST`.
+
+Connect an injected wallet such as MetaMask. For the local demo, add an Anvil network with RPC `http://127.0.0.1:8545` and chain id `31337`, then import one of the Anvil private keys printed at startup. The owner account is the deployer, so it can create and cancel events and receive fees.
+
+Without a wallet the app runs in read-only mode over the configured RPC URL (`rpcUrl` in `deployments.json`).
+
+To populate a fresh local chain with demo events, tickets, a resale and a cancelled event:
+
+```bash
+npm run seed
+```
+
+The seed uses the first four Anvil accounts: owner, two buyers and a verifier. It skips a chain that already has events; set `SEED_FORCE=1` to add another batch.
+
+What the app covers:
+
+- wallet address, ETH balance, chain check and ETH/USD oracle price
+- event list with status, escrow balance, metadata link, buy and owner controls
+- event creation with a verifier address
+- owned tickets, capped resale listing, price updates and listing cancellation
+- marketplace with fee quote, resale purchases, seller proceeds and fee withdrawal
+- refund claims after cancellation
+- holder check-in signing, payload copy and verifier submission
+- live contract event feed
+- gas estimate, a 20 percent gas limit margin and receipt gas cost
+- pending, confirmed and failed transaction states with custom error decoding
+
 ## Check-in
 
 The holder signs the digest returned by `checkinDigest`. The event verifier submits it with `checkIn`.
@@ -65,3 +100,26 @@ The script prints the ticket id, nonce, deadline, holder and signature.
 - `TicketLib.sol`: pure helpers for caps, fees and signatures.
 
 A few rules are enforced on-chain: primary sale funds stay in the ticket contract until the event ends, tickets cannot be transferred outside the marketplace, and a used check-in signature cannot be replayed.
+
+## Requirement coverage
+
+| Requirement | Where |
+|---|---|
+| Solidity mappings, address and struct types | `EventTicket` events, tickets, balances and digests; marketplace listings |
+| Events | every state change emits an event; the web activity feed reads them |
+| Modifiers | `onlyOwner`, `nonReentrant`, `onlyMarketplace` |
+| Function types | external, public, internal and private functions plus view, pure and payable |
+| ETH transfers | primary sales, refunds, organizer withdrawal, resale purchase, seller and fee withdrawals |
+| Contract interaction | marketplace calls `IEventTicket`; ticket contracts call `TicketLib` |
+| Local deployment | `scripts/deploy.js` on Anvil, optional Sepolia config |
+| Library | `TicketLib` for caps, fees and digests |
+| Tests | five Hardhat suites, also run against Anvil |
+| OOP patterns | interface, inheritance, library and withdrawal patterns |
+| ERC standard | ERC-721 through OpenZeppelin, ERC-165 support |
+| Oracle | `EventPriceOracle` reads a Chainlink feed, mock feed for local runs |
+| Decentralized storage | event metadata URI and IPFS gateway link in the UI |
+| Web3 provider, account and balance | wallet panel using `BrowserProvider`, chain check and ETH balance |
+| Transaction calls | create, buy, list, resell, refund, withdraw and check-in actions |
+| Event handling | live contract listeners plus a history query feed |
+| Gas analysis | `estimateGas`, a 20 percent limit margin and receipt gas report |
+| Transaction state control | pending, confirmed and failed states with custom error decoding |
