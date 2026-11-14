@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFT Ticketing</title>
+  <meta name="description" content="ERC-721 event tickets with capped resale, holder signature check-in and pull refunds.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top">
+      <span class="brand-mark">TIX</span>
+      <span>NFT Ticketing</span>
+    </a>
+    <nav>
+      <a href="#events">Events</a>
+      <a href="#tickets">My tickets</a>
+      <a href="#market">Marketplace</a>
+      <a href="#checkin">Check-in</a>
+      <a href="#activity">Activity</a>
+    </nav>
+  </header>
+
+  <div class="shell" id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">ERC-721 event tickets</p>
+        <h1>Buy, resell and check in without losing control of the ticket.</h1>
+        <p>
+          Tickets are NFTs held in your wallet. Entry needs a signature from the holder,
+          resale is capped at face value and cancelled events pay refunds with a pull pattern.
+        </p>
+      </div>
+      <div class="wallet-panel" id="wallet" aria-live="polite"></div>
+    </section>
+
+    <div class="notice" id="notice" hidden></div>
+
+    <main class="layout">
+      <div class="column main-column">
+        <section class="panel" id="events">
+          <div class="panel-head">
+            <div>
+              <h2>Events</h2>
+              <p class="muted">Primary sales stay in escrow until the event ends.</p>
+            </div>
+            <button type="button" class="ghost small" data-action="refresh">Refresh</button>
+          </div>
+          <div class="stack" id="event-list"></div>
+
+          <details class="create-box">
+            <summary>Create an event</summary>
+            <form id="create-event" class="form-grid" autocomplete="off">
+              <label class="field span-2">
+                <span>Name</span>
+                <input id="event-name" type="text" maxlength="80" placeholder="Summer concert" required>
+              </label>
+              <label class="field span-2">
+                <span>Metadata URI</span>
+                <input id="event-metadata" type="text" placeholder="ipfs://bafy.../event.json">
+              </label>
+              <label class="field">
+                <span>Face value (ETH)</span>
+                <input id="event-face" type="number" min="0" step="0.0001" value="0.01" required>
+              </label>
+              <label class="field">
+                <span>Max supply</span>
+                <input id="event-supply" type="number" min="1" step="1" value="3" required>
+              </label>
+              <label class="field">
+                <span>Starts</span>
+                <input id="event-start" type="datetime-local" required>
+              </label>
+              <label class="field">
+                <span>Ends</span>
+                <input id="event-end" type="datetime-local" required>
+              </label>
+              <label class="field span-2">
+                <span>Verifier address</span>
+                <input id="event-verifier" type="text" placeholder="0x..." required>
+              </label>
+              <div class="form-foot span-2">
+                <p class="hint">Only the contract owner can create events. Sales close when the event starts.</p>
+                <button type="submit" class="primary">Create event</button>
+              </div>
+            </form>
+          </details>
+        </section>
+
+        <section class="panel" id="checkin">
+          <div class="panel-head">
+            <div>
+              <h2>Check-in</h2>
+              <p class="muted">The holder signs, the event verifier submits.</p>
+            </div>
+          </div>
+
+          <div class="split">
+            <form id="sign-form" class="subpanel">
+              <h3>Holder payload</h3>
+              <label class="field">
+                <span>Ticket</span>
+                <select id="sign-ticket"></select>
+              </label>
+              <label class="field">
+                <span>Nonce</span>
+                <input id="sign-nonce" type="text" inputmode="numeric">
+              </label>
+              <label class="field">
+                <span>Deadline</span>
+                <input id="sign-deadline" type="datetime-local">
+              </label>
+              <button type="submit" class="primary">Sign check-in</button>
+              <p class="hint">The signature is bound to the ticket id, holder, nonce, deadline and chain.</p>
+            </form>
+
+            <form id="verify-form" class="subpanel">
+              <h3>Verifier submit</h3>
+              <label class="field">
+                <span>Ticket id</span>
+                <input id="verify-ticket" type="number" min="1" step="1" required>
+              </label>
+              <label class="field">
+                <span>Nonce</span>
+                <input id="verify-nonce" type="text" inputmode="numeric" required>
+              </label>
+              <label class="field">
+                <span>Deadline (unix)</span>
+                <input id="verify-deadline" type="text" inputmode="numeric" required>
+              </label>
+              <label class="field">
+                <span>Signature</span>
+                <textarea id="verify-signature" rows="3" placeholder="0x..." required></textarea>
+              </label>
+              <button type="submit" class="primary">Submit check-in</button>
+              <p class="hint" id="verifier-hint">Only the event verifier can submit.</p>
+            </form>
+          </div>
+
+          <div class="payload-box" id="payload-box" hidden>
+            <div class="payload-head">
+              <h3>Check-in payload</h3>
+              <div class="actions">
+                <button type="button" class="ghost small" data-action="copy-payload">Copy JSON</button>
+                <button type="button" class="ghost small" data-action="use-payload">Use in verifier form</button>
+              </div>
+            </div>
+            <pre id="payload"></pre>
+          </div>
+        </section>
+      </div>
+
+      <div class="column side-column">
+        <section class="panel" id="tickets">
+          <div class="panel-head">
+            <div>
+              <h2>My tickets</h2>
+              <p class="muted">Tickets owned by the connected account.</p>
+            </div>
+          </div>
+          <div class="stack compact" id="ticket-list"></div>
+        </section>
+
+        <section class="panel" id="market">
+          <div class="panel-head">
+            <div>
+              <h2>Marketplace</h2>
+              <p class="muted">Resale is capped at face value. The seller pays the fee.</p>
+            </div>
+          </div>
+          <div id="market-summary"></div>
+          <div class="stack compact" id="listing-list"></div>
+        </section>
+
+        <section class="panel" id="activity">
+          <div class="panel-head">
+            <div>
+              <h2>Activity</h2>
+              <p class="muted">Live contract events from the ticket and marketplace contracts.</p>
+            </div>
+          </div>
+          <ol class="feed" id="activity-feed"></ol>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span id="contract-info">Loading deployment...</span>
+      <span>Local demo: Anvil chain 31337. Redeploy after restarting the node.</span>
+    </footer>
+  </div>
+
+  <div class="tx-status" id="tx-status" hidden aria-live="polite"></div>
+
+  <script src="vendor/ethers.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

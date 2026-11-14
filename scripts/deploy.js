@@ -34,8 +34,14 @@ async function main() {
   await oracle.waitForDeployment();
 
   const chainId = (await ethers.provider.getNetwork()).chainId;
+  const rpcUrl =
+    process.env.SEPOLIA_RPC_URL ||
+    process.env.ANVIL_RPC_URL ||
+    process.env.RPC_URL ||
+    (Number(chainId) === 31337 ? "http://127.0.0.1:8545" : "");
   const output = {
     chainId: Number(chainId),
+    rpcUrl,
     deployer: deployer.address,
     feeRecipient,
     feeBps,

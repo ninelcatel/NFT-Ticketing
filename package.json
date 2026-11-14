@@ -10,6 +10,7 @@
     "anvil": "anvil",
     "test:anvil": "bash scripts/test-anvil.sh",
     "bench:anvil": "bash scripts/test-anvil.sh test/Gas.test.js",
+    "web": "node scripts/serve-web.js",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
     "deploy:anvil": "hardhat run scripts/deploy.js --network anvil",
     "sign": "node scripts/sign-checkin.js"
