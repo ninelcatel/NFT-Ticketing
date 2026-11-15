@@ -21,7 +21,17 @@ async function main() {
   await market.waitForDeployment();
   await (await ticket.setMarketplace(await market.getAddress())).wait();
 
+  const network = await ethers.provider.getNetwork();
+  const isLocal = Number(network.chainId) === 31337;
   let feedAddress = process.env.CHAINLINK_ETH_USD_FEED;
+  if (!feedAddress && !isLocal) {
+    // Sepolia ETH/USD feed from the Chainlink docs; never fall back to the mock on a public chain
+    if (Number(network.chainId) === 11155111) {
+      feedAddress = "0x694AA1769357215DE4FAC081bf1f309aDC325306";
+    } else {
+      throw new Error("Set CHAINLINK_ETH_USD_FEED: the mock feed is only for local chains");
+    }
+  }
   if (!feedAddress) {
     const Feed = await ethers.getContractFactory("MockV3Aggregator");
     const feed = await Feed.deploy(8, BigInt(process.env.ETH_USD_ANSWER || 2000n * 10n ** 8n));
@@ -33,7 +43,7 @@ async function main() {
   const oracle = await Oracle.deploy(feedAddress);
   await oracle.waitForDeployment();
 
-  const chainId = (await ethers.provider.getNetwork()).chainId;
+  const chainId = network.chainId;
   const rpcUrl =
     process.env.SEPOLIA_RPC_URL ||
     process.env.ANVIL_RPC_URL ||
