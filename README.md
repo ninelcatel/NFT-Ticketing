@@ -42,7 +42,17 @@ npx hardhat run scripts/deploy.js --network anvil
 
 This deploys the ticket contract, marketplace, a mock ETH/USD feed and the oracle. Addresses and ABIs are written to `web/deployments.json`. Redeploy after restarting Anvil.
 
-For Sepolia, set `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY` and optionally `CHAINLINK_ETH_USD_FEED`, `FEE_RECIPIENT` and `FEE_BPS`. Do not use the mock feed on a public network.
+### Sepolia
+
+Copy `.env.example` to `.env` (gitignored, loaded automatically by `hardhat.config.js`), fill in `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` of a throwaway account with Sepolia test ETH, then:
+
+```bash
+npm run deploy:sepolia
+```
+
+On Sepolia the oracle uses the Chainlink ETH/USD feed (`0x694AA1769357215DE4FAC081bf1f309aDC325306`) unless `CHAINLINK_ETH_USD_FEED` is set. On any other non-local chain the script refuses to run without `CHAINLINK_ETH_USD_FEED`, so the mock feed can never end up on a public network. `FEE_RECIPIENT` and `FEE_BPS` are optional. The deployment is written to `web/deployments.json`, so the web app then points at Sepolia (connect a wallet on that network).
+
+The deploy script was dry-run against a local Anvil started with `--chain-id 11155111`; it has not been run against the real Sepolia network.
 
 ## Web app
 
