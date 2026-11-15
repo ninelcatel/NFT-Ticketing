@@ -2,6 +2,13 @@ require("@nomicfoundation/hardhat-ethers");
 require("@nomicfoundation/hardhat-chai-matchers");
 require("@nomicfoundation/hardhat-network-helpers");
 
+// optional .env support without an extra dependency (Node 20.12+)
+try {
+  process.loadEnvFile();
+} catch {
+  // no .env file, rely on the shell environment
+}
+
 const { SEPOLIA_RPC_URL, SEPOLIA_PRIVATE_KEY } = process.env;
 
 module.exports = {

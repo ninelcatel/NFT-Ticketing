@@ -14,6 +14,7 @@
     "seed": "node scripts/seed.js",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
     "deploy:anvil": "hardhat run scripts/deploy.js --network anvil",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
     "sign": "node scripts/sign-checkin.js"
   },
   "devDependencies": {
