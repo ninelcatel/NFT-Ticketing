@@ -15,7 +15,8 @@
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
     "deploy:anvil": "hardhat run scripts/deploy.js --network anvil",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
-    "sign": "node scripts/sign-checkin.js"
+    "sign": "node scripts/sign-checkin.js",
+    "upload:metadata": "node scripts/upload-metadata.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",

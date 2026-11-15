@@ -14,6 +14,8 @@
     "TicketCheckedIn",
     "ProceedsWithdrawn",
     "MarketplaceSet",
+    "OwnershipTransferStarted",
+    "OwnershipTransferred",
   ];
 
   const MARKET_EVENTS = [
@@ -25,6 +27,8 @@
     "FeesWithdrawn",
     "FeeUpdated",
     "FeeRecipientUpdated",
+    "OwnershipTransferStarted",
+    "OwnershipTransferred",
   ];
 
   const state = {
@@ -46,10 +50,14 @@
     feeBps: 0,
     feeRecipient: "",
     marketOwner: "",
+    ticketOwner: "",
+    ticketPendingOwner: "",
+    marketPendingOwner: "",
     pendingFees: 0n,
     myProceeds: 0n,
     balance: 0n,
     ethUsd: null,
+    ethUsdUpdatedAt: null,
     chainNow: Math.floor(Date.now() / 1000),
     feed: [],
     lastPayload: null,
@@ -371,6 +379,9 @@
         pendingFeesRaw,
         marketOwnerRaw,
         ethUsdRaw,
+        ticketOwnerRaw,
+        ticketPendingRaw,
+        marketPendingRaw,
       ] = await Promise.all([
         state.provider.getBlock("latest").catch(() => null),
         ticket.eventCount(),
@@ -380,6 +391,9 @@
         market.pendingFees(),
         market.owner(),
         oracle.latestEthUsd().catch(() => null),
+        ticket.owner(),
+        ticket.pendingOwner(),
+        market.pendingOwner(),
       ]);
 
       const eventCount = Math.min(Number(countRaw), MAX_EVENTS);
@@ -448,10 +462,14 @@
       state.feeRecipient = String(feeRecipientRaw);
       state.pendingFees = pendingFeesRaw;
       state.marketOwner = String(marketOwnerRaw);
+      state.ticketOwner = String(ticketOwnerRaw);
+      state.ticketPendingOwner = String(ticketPendingRaw);
+      state.marketPendingOwner = String(marketPendingRaw);
       state.myProceeds = myProceeds;
       state.balance = balance;
       state.chainNow = block ? Number(block.timestamp) : Math.floor(Date.now() / 1000);
       state.ethUsd = ethUsdRaw ? Number(ethers.formatUnits(ethUsdRaw[0], ethUsdRaw[1])) : null;
+      state.ethUsdUpdatedAt = ethUsdRaw ? Number(ethUsdRaw[2]) : null;
 
       if (!state.wrongChain) hideNotice();
       renderAll();
@@ -465,14 +483,26 @@
     }
   }
 
+  // price plus the age of the Chainlink answer, flagged when it is older than a few heartbeats
+  function oracleLabel() {
+    if (!state.ethUsd) return "n/a";
+    const price = `$${state.ethUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (!state.ethUsdUpdatedAt) return price;
+    const age = Math.max(0, (state.chainNow || Math.floor(Date.now() / 1000)) - state.ethUsdUpdatedAt);
+    let text;
+    if (age < 90) text = `${age}s ago`;
+    else if (age < 5400) text = `${Math.round(age / 60)} min ago`;
+    else if (age < 172800) text = `${Math.round(age / 3600)} h ago`;
+    else text = `${Math.round(age / 86400)} d ago`;
+    return age > 10800 ? `${price} (stale, ${text})` : `${price} (${text})`;
+  }
+
   function renderWallet() {
     const box = $("#wallet");
     if (!box) return;
 
     const hasWallet = Boolean(window.ethereum);
-    const oracleText = state.ethUsd
-      ? `$${state.ethUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : "n/a";
+    const oracleText = oracleLabel();
 
     if (!state.account) {
       box.innerHTML = `
@@ -671,7 +701,7 @@
               </label>
               <button type="button" class="primary small" data-action="list-ticket" data-id="${id}" ${blockActions}>List ticket</button>
             </div>
-            <p class="hint">Cap is face value: ${formatEth(cap)} ETH. The marketplace fee is paid by the seller.</p>
+            <p class="hint">Cap is face value: ${formatEth(cap)} ETH. The marketplace fee is paid by the seller and is fixed when you list (it can only go down).</p>
           `;
         } else if (checkedIn) {
           body = '<p class="hint">Checked in. Resale is closed.</p>';
@@ -705,6 +735,54 @@
         `;
       })
       .join("");
+  }
+
+  // two-step ownership (Ownable2Step): the owner proposes, the new owner must accept
+  function renderOwnership() {
+    const box = $("#ownership-list");
+    if (!box) return;
+
+    const rows = [
+      { key: "ticket", title: "Ticket contract", owner: state.ticketOwner, pending: state.ticketPendingOwner },
+      { key: "market", title: "Marketplace", owner: state.marketOwner, pending: state.marketPendingOwner },
+    ];
+    const noPending = (value) => !value || /^0x0{40}$/i.test(value);
+
+    // refreshes re-render the cards, keep what the user was typing
+    const typed = {};
+    const focused = document.activeElement?.id;
+    box.querySelectorAll("input").forEach((input) => {
+      typed[input.id] = input.value;
+    });
+
+    box.innerHTML = rows
+      .map(({ key, title, owner, pending }) => {
+        const isOwner = sameAddress(owner, state.account);
+        const hasPending = !noPending(pending);
+        const isPending = hasPending && sameAddress(pending, state.account);
+        const disabled = canTransact() ? "" : "disabled";
+        return `
+          <article class="owner-card" data-owner-key="${key}">
+            <h3>${title}</h3>
+            <p class="hint">Owner: ${isOwner ? "you" : esc(shortAddr(owner))}${hasPending ? ` | pending: ${isPending ? "you" : esc(shortAddr(pending))}` : ""}</p>
+            ${
+              isOwner
+                ? `<div class="owner-form">
+                    <input id="owner-input-${key}" type="text" placeholder="New owner 0x..." spellcheck="false" autocomplete="off">
+                    <button type="button" class="ghost small" data-action="transfer-ownership" data-target="${key}" ${disabled}>Propose</button>
+                  </div>`
+                : ""
+            }
+            ${isPending ? `<button type="button" class="primary small" data-action="accept-ownership" data-target="${key}" ${disabled}>Accept ownership</button>` : ""}
+          </article>
+        `;
+      })
+      .join("");
+
+    box.querySelectorAll("input").forEach((input) => {
+      if (typed[input.id] !== undefined) input.value = typed[input.id];
+      if (input.id === focused) input.focus();
+    });
   }
 
   function renderMarket() {
@@ -748,7 +826,9 @@
       .map((entry) => {
         const { id, listing, event, owner, resellable } = entry;
         const price = listing.price;
-        const fee = (price * BigInt(state.feeBps)) / 10000n;
+        // fee is snapshotted at listing time and can only go down afterwards
+        const effectiveBps = BigInt(Math.min(Number(listing.feeBps), Number(state.feeBps)));
+        const fee = (price * effectiveBps) / 10000n;
         const sellerAmount = price - fee;
         const isSeller = sameAddress(listing.seller, state.account);
         const canBuy = canTransact() && !isSeller && resellable && sameAddress(listing.seller, owner);
@@ -763,7 +843,8 @@
               <strong>${formatEth(price)} ETH</strong>
               <small>fee ${formatEth(fee)} ETH, seller gets ${formatEth(sellerAmount)} ETH</small>
               ${canBuy
-                ? `<button type="button" class="primary small" data-action="buy-listing" data-id="${id}" style="margin-top:6px">Buy</button>`
+                ? `<button type="button" class="primary small" data-action="buy-listing" data-id="${id}" style="margin-top:6px">Buy</button>
+                   <small class="hint" style="display:block;margin-top:4px">If the event is cancelled, a refund pays the face value to the current holder, not what was paid here.</small>`
                 : isSeller
                   ? '<small>your listing</small>'
                   : ""}
@@ -875,6 +956,7 @@
     renderEvents();
     renderTickets();
     renderMarket();
+    renderOwnership();
     renderCheckin();
     renderActivity();
     renderPayload();
@@ -935,6 +1017,14 @@
         break;
       case "FeeRecipientUpdated":
         text = `fee recipient set to ${shortAddr(arg("recipient"))}`;
+        break;
+      case "OwnershipTransferStarted":
+        text = `${market ? "marketplace" : "ticket contract"}: ownership offered to ${shortAddr(arg("newOwner"))}`;
+        kind = "owner";
+        break;
+      case "OwnershipTransferred":
+        text = `${market ? "marketplace" : "ticket contract"}: ${shortAddr(arg("newOwner"))} is the new owner`;
+        kind = "owner";
         break;
       case "MarketplaceSet":
         text = `marketplace set to ${shortAddr(arg("marketplace"))}`;
@@ -1292,9 +1382,32 @@
     setBusy(true);
     showStatus("pending", "Signing check-in...", "Confirm the signature in your wallet.");
     try {
-      const digest = await state.contracts.ticket.checkinDigest(id, nonce, BigInt(deadline));
-      const signature = await state.signer.signMessage(ethers.getBytes(digest));
       const entry = ticketById(id);
+      const network = await state.provider.getNetwork();
+      // EIP-712: the wallet shows event, ticket, holder, nonce and deadline instead of an opaque hash
+      const domain = {
+        name: "EventTicket",
+        version: "1",
+        chainId: network.chainId,
+        verifyingContract: state.deployments.eventTicket,
+      };
+      const types = {
+        CheckIn: [
+          { name: "eventId", type: "uint256" },
+          { name: "ticketId", type: "uint256" },
+          { name: "holder", type: "address" },
+          { name: "nonce", type: "uint256" },
+          { name: "deadline", type: "uint256" },
+        ],
+      };
+      const message = {
+        eventId: BigInt(entry?.ticket.eventId ?? (await state.contracts.ticket.getTicket(id)).eventId),
+        ticketId: BigInt(id),
+        holder: state.account,
+        nonce,
+        deadline: BigInt(deadline),
+      };
+      const signature = await state.signer.signTypedData(domain, types, message);
       state.lastPayload = {
         ticketId: String(id),
         nonce: nonce.toString(),
@@ -1322,8 +1435,8 @@
     const deadlineText = $("#verify-deadline").value.trim();
     const signature = $("#verify-signature").value.trim();
 
-    if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) {
-      showStatus("error", "Invalid signature", "A signature is 65 bytes, starting with 0x.");
+    if (!/^0x([0-9a-fA-F]{2})+$/.test(signature)) {
+      showStatus("error", "Invalid signature", "A signature is a hex string starting with 0x.");
       return;
     }
 
@@ -1473,6 +1586,36 @@
         case "withdraw-proceeds":
           run(() => transact("Withdraw proceeds", state.write?.market, "withdrawProceeds", []));
           break;
+        case "transfer-ownership": {
+          const which = target.dataset.target;
+          const input = $(`#owner-input-${which}`);
+          const next = input?.value.trim();
+          if (!ethers.isAddress(next || "")) {
+            showStatus("error", "Transfer ownership failed", "Enter a valid address (0x...).");
+            break;
+          }
+          run(() =>
+            transact(
+              `Propose ownership of the ${which === "market" ? "marketplace" : "ticket contract"}`,
+              state.write?.[which],
+              "transferOwnership",
+              [next],
+            ),
+          );
+          break;
+        }
+        case "accept-ownership": {
+          const which = target.dataset.target;
+          run(() =>
+            transact(
+              `Accept ownership of the ${which === "market" ? "marketplace" : "ticket contract"}`,
+              state.write?.[which],
+              "acceptOwnership",
+              [],
+            ),
+          );
+          break;
+        }
         case "withdraw-fees":
           run(() => transact("Withdraw fees", state.write?.market, "withdrawFees", []));
           break;
