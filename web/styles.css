@@ -733,6 +733,30 @@ select option {
   margin-bottom: 12px;
 }
 
+.owner-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.22);
+}
+
+.owner-card h3 {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.owner-form {
+  display: flex;
+  gap: 8px;
+}
+
+.owner-form input {
+  flex: 1;
+  min-width: 0;
+}
+
 .row-card {
   display: flex;
   flex-wrap: wrap;
