@@ -26,6 +26,8 @@ The second command starts Anvil, runs the suite against it and stops it. To run 
 npm run bench:anvil
 ```
 
+`test/Invariants.test.js` replays seeded random sequences of operations and checks the money invariants after each step. More seeds or steps: `FUZZ_SEEDS=1,2,3,4,5 FUZZ_STEPS=100 npx hardhat test test/Invariants.test.js`. CI (`.github/workflows/test.yml`) runs the suite on the Hardhat network and on Anvil.
+
 ## Local deployment
 
 Start Anvil in one terminal:
