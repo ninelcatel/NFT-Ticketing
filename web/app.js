@@ -1064,18 +1064,21 @@
     detachListeners();
     if (!state.contracts) return;
 
+    // one wildcard filter per contract instead of one per event: each filter is polled
+    // separately, which gets rate limited quickly on public RPC endpoints
     const register = (contract, source, names) => {
-      for (const name of names) {
-        const handler = (...args) => {
-          const payload = args[args.length - 1];
-          handleContractEvent(source, name, payload);
-        };
-        try {
-          contract.on(name, handler);
-          state.listeners.push({ contract, name, handler });
-        } catch {
-          // some providers reject event filters, history still works
-        }
+      const known = new Set(names);
+      const handler = (...args) => {
+        const payload = args[args.length - 1];
+        const name = payload?.eventName;
+        if (!known.has(name)) return;
+        handleContractEvent(source, name, payload);
+      };
+      try {
+        contract.on("*", handler);
+        state.listeners.push({ contract, name: "*", handler });
+      } catch {
+        // some providers reject event filters, history still works
       }
     };
 

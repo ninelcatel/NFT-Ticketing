@@ -44,11 +44,11 @@ async function main() {
   await oracle.waitForDeployment();
 
   const chainId = network.chainId;
+  // pick the URL by chain, so a SEPOLIA_RPC_URL in .env never ends up in a local deployment
   const rpcUrl =
-    process.env.SEPOLIA_RPC_URL ||
-    process.env.ANVIL_RPC_URL ||
-    process.env.RPC_URL ||
-    (Number(chainId) === 31337 ? "http://127.0.0.1:8545" : "");
+    Number(chainId) === 31337
+      ? process.env.ANVIL_RPC_URL || process.env.RPC_URL || "http://127.0.0.1:8545"
+      : process.env.SEPOLIA_RPC_URL || process.env.RPC_URL || "";
   const output = {
     chainId: Number(chainId),
     rpcUrl,
