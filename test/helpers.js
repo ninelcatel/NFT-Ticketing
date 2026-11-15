@@ -42,9 +42,36 @@ async function createEvent(ticket, verifier, opts = {}) {
   return { start, end, eventId };
 }
 
-async function signCheckin(ticket, holder, ticketId, nonce, deadline) {
-  const digest = await ticket.checkinDigest(ticketId, nonce, deadline);
-  return holder.signMessage(ethers.getBytes(digest));
+const CHECKIN_TYPES = {
+  CheckIn: [
+    { name: "eventId", type: "uint256" },
+    { name: "ticketId", type: "uint256" },
+    { name: "holder", type: "address" },
+    { name: "nonce", type: "uint256" },
+    { name: "deadline", type: "uint256" },
+  ],
+};
+
+async function checkinDomain(ticket, chainId) {
+  return {
+    name: "EventTicket",
+    version: "1",
+    chainId: chainId ?? (await ethers.provider.getNetwork()).chainId,
+    verifyingContract: await ticket.getAddress(),
+  };
 }
 
-module.exports = { PRICE, FEE_BPS, deployFixture, createEvent, signCheckin };
+// EIP-712 payload for a ticket check-in, built from the on-chain ticket data
+async function checkinMessage(ticket, holderAddress, ticketId, nonce, deadline) {
+  const { eventId } = await ticket.getTicket(ticketId);
+  return { eventId, ticketId, holder: holderAddress, nonce, deadline };
+}
+
+// the holder signs the typed data, optionally with a forged domain for negative tests
+async function signCheckin(ticket, holder, ticketId, nonce, deadline, overrides = {}) {
+  const domain = { ...(await checkinDomain(ticket)), ...overrides };
+  const message = await checkinMessage(ticket, overrides.holder ?? holder.address, ticketId, nonce, deadline);
+  return holder.signTypedData(domain, CHECKIN_TYPES, message);
+}
+
+module.exports = { PRICE, FEE_BPS, deployFixture, createEvent, signCheckin, checkinDomain, checkinMessage, CHECKIN_TYPES };

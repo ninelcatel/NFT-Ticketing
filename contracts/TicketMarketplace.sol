@@ -1,15 +1,16 @@
 pragma solidity 0.8.24;
 
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IEventTicket} from "./interfaces/IEventTicket.sol";
 import {TicketLib} from "./libraries/TicketLib.sol";
 
 // only resale venue, price capped at face value
-contract TicketMarketplace is Ownable, ReentrancyGuard {
+contract TicketMarketplace is Ownable2Step, ReentrancyGuard {
     struct Listing {
         address seller;
         uint128 price;
+        uint16 feeBps; // fee at listing time, the owner cannot raise it afterwards
         bool active;
     }
 
@@ -44,6 +45,7 @@ contract TicketMarketplace is Ownable, ReentrancyGuard {
     error ZeroAddress();
     error TransferFailed();
     error DirectPaymentNotAllowed();
+    error RenounceDisabled();
 
     constructor(address ticketAddress, address initialOwner, address initialFeeRecipient, uint16 initialFeeBps)
         Ownable(initialOwner)
@@ -55,6 +57,11 @@ contract TicketMarketplace is Ownable, ReentrancyGuard {
         feeBps = initialFeeBps;
     }
 
+    // renouncing would lock fees and fee settings forever
+    function renounceOwnership() public view override onlyOwner {
+        revert RenounceDisabled();
+    }
+
     // cap checked here and again on buy
     function list(uint256 ticketId, uint256 price) external {
         if (price == 0) revert InvalidPrice();
@@ -63,7 +70,7 @@ contract TicketMarketplace is Ownable, ReentrancyGuard {
         if (_listings[ticketId].active) revert ListingExists();
         if (price > ticketContract.maxResalePrice(ticketId)) revert PriceAboveCap();
 
-        _listings[ticketId] = Listing({seller: msg.sender, price: uint128(price), active: true});
+        _listings[ticketId] = Listing({seller: msg.sender, price: uint128(price), feeBps: feeBps, active: true});
         emit TicketListed(ticketId, msg.sender, price);
     }
 
@@ -75,6 +82,7 @@ contract TicketMarketplace is Ownable, ReentrancyGuard {
         if (price > ticketContract.maxResalePrice(ticketId)) revert PriceAboveCap();
 
         listing.price = uint128(price);
+        listing.feeBps = _min(listing.feeBps, feeBps); // never worse than at first listing
         emit ListingUpdated(ticketId, msg.sender, price);
     }
 
@@ -97,7 +105,7 @@ contract TicketMarketplace is Ownable, ReentrancyGuard {
         if (listing.price > ticketContract.maxResalePrice(ticketId)) revert PriceAboveCap();
 
         uint256 price = listing.price;
-        uint256 fee = TicketLib.computeFee(price, feeBps);
+        uint256 fee = TicketLib.computeFee(price, _min(listing.feeBps, feeBps));
 
         listing.active = false;
         pendingProceeds[listing.seller] += price - fee;
@@ -149,6 +157,10 @@ contract TicketMarketplace is Ownable, ReentrancyGuard {
     function quote(uint256 price) external view returns (uint256 fee, uint256 sellerAmount) {
         fee = TicketLib.computeFee(price, feeBps);
         sellerAmount = price - fee;
+    }
+
+    function _min(uint16 a, uint16 b) private pure returns (uint16) {
+        return a < b ? a : b;
     }
 
     receive() external payable {

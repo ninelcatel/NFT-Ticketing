@@ -19,7 +19,6 @@ async function main() {
   const holder = new ethers.Wallet(holderKey, provider);
 
   const abi = [
-    "function checkinDigest(uint256 ticketId, uint256 nonce, uint256 deadline) view returns (bytes32)",
     "function ownerOf(uint256 ticketId) view returns (address)",
     "function getEventInfo(uint256 eventId) view returns (tuple(address organizer, uint128 faceValue, uint64 maxSupply, uint64 sold, uint64 startTime, uint64 endTime, address verifier, bool cancelled, bool proceedsWithdrawn, string name, string metadataURI))",
     "function getTicket(uint256 ticketId) view returns (tuple(uint64 eventId, uint128 faceValue, bool checkedIn, bool refunded))",
@@ -35,8 +34,30 @@ async function main() {
   const event = await contract.getEventInfo(ticket.eventId);
   const deadline = process.argv[4] || String(Number(event.endTime));
 
-  const digest = await contract.checkinDigest(ticketId, nonce, deadline);
-  const signature = await holder.signMessage(ethers.getBytes(digest));
+  // EIP-712 typed data: the domain binds chain id and contract, the wallet shows every field
+  const domain = {
+    name: "EventTicket",
+    version: "1",
+    chainId: (await provider.getNetwork()).chainId,
+    verifyingContract: ticketAddress,
+  };
+  const types = {
+    CheckIn: [
+      { name: "eventId", type: "uint256" },
+      { name: "ticketId", type: "uint256" },
+      { name: "holder", type: "address" },
+      { name: "nonce", type: "uint256" },
+      { name: "deadline", type: "uint256" },
+    ],
+  };
+  const message = {
+    eventId: ticket.eventId,
+    ticketId,
+    holder: holder.address,
+    nonce,
+    deadline,
+  };
+  const signature = await holder.signTypedData(domain, types, message);
 
   const payload = {
     ticketId: String(ticketId),
