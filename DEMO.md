@@ -27,7 +27,7 @@ Conturi folosite: 0 = organizator/owner/fee recipient, 1 = cumparator, 2 = al do
 | Transfer de ETH | cumparare, refund, retragere incasari, comision | `buyTicket`, `claimRefund`, `withdrawEventProceeds`, `withdrawProceeds`, `withdrawFees` |
 | Interactiune intre contracte | marketplace apeleaza `IEventTicket` | `TicketMarketplace.list/buy` |
 | Deploy local | `npm run deploy:anvil` | `scripts/deploy.js` |
-| Deploy testnet | `npm run deploy:sepolia` (README, sectiunea Sepolia) | ruleaza doar cu RPC + cheie proprii; nu a fost rulat pe Sepolia real |
+| Deploy testnet | `npm run deploy:sepolia` (README, sectiunea Sepolia) | rulat pe Sepolia real; adresele contractelor sunt in README, cu link catre Etherscan |
 
 ## 2. Partea 1 - optional
 
@@ -57,9 +57,11 @@ Scenariu in browser, in ordine:
 ## 4. Ce a fost verificat si ce nu
 
 - Verificat manual in browser cu un wallet simulat pe Anvil: conectare, schimbare cont/retea, deconectare, creare eveniment, cumparare, listare, plafon, update/cancel listing, revanzare, retragere incasari si comisioane, refund, check-in, erori custom, propunere si acceptare de ownership.
-- Teste automate: 79 trec atat cu `npm test`, cat si cu `npm run test:anvil`. Workflow-ul GitHub Actions nu a rulat inca pe GitHub la momentul scrierii (verifica tab-ul Actions al PR-ului).
+- Teste automate: 79 trec atat cu `npm test`, cat si cu `npm run test:anvil`. Workflow-ul GitHub Actions (`hardhat` si `anvil`) ruleaza pe GitHub si trece pe `main` (tab-ul Actions).
 - Slither: 12 rezultate, toate analizate (niciunul de severitate medie/mare), vezi `AUDIT.md`.
-- Neverificat: rularea pe Sepolia real, MetaMask real (nu wallet simulat), incarcare IPFS reala.
+- Verificat pe Sepolia: contractele sunt deployate (cod, owner, legatura marketplace, comision, pret oracol Chainlink citite on-chain), iar aplicatia web citeste datele de pe Sepolia; tranzactiile cu MetaMask real pe Sepolia au fost incercate manual de autor.
+- Scenariul complet de mai sus (toti cei 11 pasi) a fost rulat si pe Anvil cu un wallet simulat in browser, cu tranzactii reale pe lant: plafonul de revanzare, refund-ul, check-in-ul cu erori custom si transferul de ownership in doi pasi au dat rezultatele asteptate.
+- Neverificat: incarcare IPFS reala (scriptul `upload:metadata` a fost testat doar cu servere mock; nu a fost folosit un nod kubo sau un cont Pinata).
 
 ## 5. Intrebari probabile
 

@@ -54,7 +54,17 @@ npm run deploy:sepolia
 
 On Sepolia the oracle uses the Chainlink ETH/USD feed (`0x694AA1769357215DE4FAC081bf1f309aDC325306`) unless `CHAINLINK_ETH_USD_FEED` is set. On any other non-local chain the script refuses to run without `CHAINLINK_ETH_USD_FEED`, so the mock feed can never end up on a public network. `FEE_RECIPIENT` and `FEE_BPS` are optional. The deployment is written to `web/deployments.json`, so the web app then points at Sepolia (connect a wallet on that network).
 
-The deploy script was dry-run against a local Anvil started with `--chain-id 11155111`; it has not been run against the real Sepolia network.
+Current Sepolia deployment (chain id 11155111, fee 5 percent, Chainlink ETH/USD feed):
+
+| Contract | Address |
+|---|---|
+| `EventTicket` | [`0xD11BF8E79E0f40e98b7e7407f517858A1153E4Ab`](https://sepolia.etherscan.io/address/0xD11BF8E79E0f40e98b7e7407f517858A1153E4Ab) |
+| `TicketMarketplace` | [`0xC9bB8d3FAfb63a30790D8f36eEC03Fb779EeEeF2`](https://sepolia.etherscan.io/address/0xC9bB8d3FAfb63a30790D8f36eEC03Fb779EeEeF2) |
+| `EventPriceOracle` | [`0x3acD7D9D37B9ec56Cf3d0e08faD674A86172D9F9`](https://sepolia.etherscan.io/address/0x3acD7D9D37B9ec56Cf3d0e08faD674A86172D9F9) |
+
+The deployment was checked on-chain after the deploy: contract code present, owners, the marketplace link set on the ticket contract, the fee, and a live ETH/USD price from the oracle. `web/deployments.json` is gitignored, so after a fresh clone run `npm run deploy:sepolia` again (or `npm run deploy:anvil` for a local chain) to generate it.
+
+The public Sepolia RPC endpoints rate limit browser clients. The app registers one event filter per contract to stay under the limits, but a dedicated endpoint (Alchemy, Infura) in `SEPOLIA_RPC_URL` is more reliable for a demo.
 
 ## Web app
 
@@ -137,7 +147,7 @@ Hardening that came out of the self-review in `AUDIT.md`: ownership uses `Ownabl
 | Function types | external, public, internal and private functions plus view, pure and payable |
 | ETH transfers | primary sales, refunds, organizer withdrawal, resale purchase, seller and fee withdrawals |
 | Contract interaction | marketplace calls `IEventTicket`; ticket contracts call `TicketLib` |
-| Local deployment | `scripts/deploy.js` on Anvil, optional Sepolia config |
+| Local or testnet deployment | `scripts/deploy.js` on Anvil, and deployed on Sepolia (addresses in the Sepolia section) |
 | Library | `TicketLib` for caps, fees and the check-in struct hash |
 | Tests | Hardhat suites (unit, edge cases, gas, reentrancy, ERC-1271), also run against Anvil |
 | OOP patterns | interface, inheritance, library and withdrawal patterns |
