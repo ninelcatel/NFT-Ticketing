@@ -2,15 +2,15 @@
 pragma solidity 0.8.24;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
-import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {IEventTicket} from "./interfaces/IEventTicket.sol";
 import {TicketLib} from "./libraries/TicketLib.sol";
 
-// tickets are erc721, entry needs a holder signature
-contract EventTicket is ERC721, Ownable, ReentrancyGuard, IEventTicket {
+// tickets are erc721, entry needs a holder signature (EIP-712, EOA or ERC-1271 wallet)
+contract EventTicket is ERC721, Ownable2Step, EIP712, ReentrancyGuard, IEventTicket {
     struct Event {
         address organizer;
         uint128 faceValue;
@@ -81,13 +81,23 @@ contract EventTicket is ERC721, Ownable, ReentrancyGuard, IEventTicket {
     error InvalidPrice();
     error ZeroAddress();
     error DirectPaymentNotAllowed();
+    error RenounceDisabled();
 
     modifier onlyMarketplace() {
         if (marketplace == address(0) || msg.sender != marketplace) revert TransferNotAllowed();
         _;
     }
 
-    constructor(address initialOwner) ERC721("Event Ticket", "TIX") Ownable(initialOwner) {}
+    constructor(address initialOwner)
+        ERC721("Event Ticket", "TIX")
+        Ownable(initialOwner)
+        EIP712("EventTicket", "1")
+    {}
+
+    // renouncing would lock escrowed proceeds forever
+    function renounceOwnership() public view override onlyOwner {
+        revert RenounceDisabled();
+    }
 
     // sales close when the event starts
     function createEvent(
@@ -203,12 +213,9 @@ contract EventTicket is ERC721, Ownable, ReentrancyGuard, IEventTicket {
         address holder = _ownerOf(ticketId);
         if (holder == address(0)) revert TicketNotFound();
 
-        bytes32 digest =
-            TicketLib.checkinDigest(block.chainid, address(this), ticketId, holder, nonce, deadline);
+        bytes32 digest = _checkinDigest(ticket.eventId, ticketId, holder, nonce, deadline);
         if (usedDigests[digest]) revert InvalidSignature();
-
-        address signer = ECDSA.recover(MessageHashUtils.toEthSignedMessageHash(digest), signature);
-        if (signer != holder) revert InvalidSignature();
+        if (!SignatureChecker.isValidSignatureNow(holder, digest, signature)) revert InvalidSignature();
 
         usedDigests[digest] = true;
         ticket.checkedIn = true;
@@ -219,7 +226,7 @@ contract EventTicket is ERC721, Ownable, ReentrancyGuard, IEventTicket {
     function checkinDigest(uint256 ticketId, uint256 nonce, uint256 deadline) external view returns (bytes32) {
         address holder = _ownerOf(ticketId);
         if (holder == address(0)) revert TicketNotFound();
-        return TicketLib.checkinDigest(block.chainid, address(this), ticketId, holder, nonce, deadline);
+        return _checkinDigest(_tickets[ticketId].eventId, ticketId, holder, nonce, deadline);
     }
 
     // direct transfers and approvals are blocked in _update
@@ -252,11 +259,11 @@ contract EventTicket is ERC721, Ownable, ReentrancyGuard, IEventTicket {
         return ticket;
     }
 
-    function isCheckedIn(uint256 ticketId) external view override returns (bool) {
+    function isCheckedIn(uint256 ticketId) external view returns (bool) {
         return _tickets[ticketId].checkedIn;
     }
 
-    function eventCancelled(uint256 eventId) external view override returns (bool) {
+    function eventCancelled(uint256 eventId) external view returns (bool) {
         return _events[eventId].cancelled;
     }
 
@@ -287,6 +294,14 @@ contract EventTicket is ERC721, Ownable, ReentrancyGuard, IEventTicket {
             revert TransferNotAllowed();
         }
         return super._update(to, tokenId, auth);
+    }
+
+    function _checkinDigest(uint256 eventId, uint256 ticketId, address holder, uint256 nonce, uint256 deadline)
+        private
+        view
+        returns (bytes32)
+    {
+        return _hashTypedDataV4(TicketLib.checkinStructHash(eventId, ticketId, holder, nonce, deadline));
     }
 
     function _issueTicket(uint256 ticketId, uint256 eventId, uint128 faceValue, address buyer) private {

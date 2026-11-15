@@ -9,9 +9,5 @@ interface IEventTicket {
 
     function isTicketResellable(uint256 ticketId) external view returns (bool);
 
-    function isCheckedIn(uint256 ticketId) external view returns (bool);
-
-    function eventCancelled(uint256 eventId) external view returns (bool);
-
     function transferByMarketplace(address from, address to, uint256 ticketId) external;
 }

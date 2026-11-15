@@ -1,0 +1,9 @@
+{
+  "name": "Opening Night",
+  "description": "Entry ticket for Opening Night. Resale is capped at face value, entry needs a holder signature.",
+  "image": "ipfs://REPLACE_WITH_IMAGE_CID",
+  "attributes": [
+    { "trait_type": "Venue", "value": "Main Hall" },
+    { "trait_type": "Category", "value": "Concert" }
+  ]
+}

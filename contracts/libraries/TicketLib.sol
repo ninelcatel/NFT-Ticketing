@@ -14,15 +14,16 @@ library TicketLib {
         return (price * feeBps) / BPS_DENOMINATOR;
     }
 
-    // binds chain id and contract address so payloads dont replay elsewhere
-    function checkinDigest(
-        uint256 chainId,
-        address ticketContract,
-        uint256 ticketId,
-        address holder,
-        uint256 nonce,
-        uint256 deadline
-    ) internal pure returns (bytes32) {
-        return keccak256(abi.encode(chainId, ticketContract, ticketId, holder, nonce, deadline));
+    // EIP-712 struct type, the wallet shows these fields when the holder signs
+    bytes32 internal constant CHECKIN_TYPEHASH =
+        keccak256("CheckIn(uint256 eventId,uint256 ticketId,address holder,uint256 nonce,uint256 deadline)");
+
+    // struct hash for the typed data, the domain (chain id + contract) is added by EIP712
+    function checkinStructHash(uint256 eventId, uint256 ticketId, address holder, uint256 nonce, uint256 deadline)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return keccak256(abi.encode(CHECKIN_TYPEHASH, eventId, ticketId, holder, nonce, deadline));
     }
 }

@@ -6,7 +6,7 @@ Ordinea urmeaza cerintele din `CERINTE_PROIECTE.pdf`. Cifrele de gas sunt cele o
 
 ```bash
 npm install
-npm test                      # 44 de teste
+npm test                      # 63 de teste
 anvil                         # terminal 1
 npm run deploy:anvil          # terminal 2
 npm run seed                  # date demo: 3 evenimente, bilet listat/revandut, refund, check-in
@@ -31,12 +31,12 @@ Conturi folosite: 0 = organizator/owner/fee recipient, 1 = cumparator, 2 = al do
 
 ## 2. Partea 1 - optional
 
-- Librarie: `TicketLib` (plafon revanzare, comision, digest check-in).
+- Librarie: `TicketLib` (plafon revanzare, comision, struct hash EIP-712 pentru check-in).
 - Teste: `npm test`, `npm run test:anvil`.
-- Patternuri OOP: interfata `IEventTicket`, mostenire (ERC721, Ownable, ReentrancyGuard), withdrawal pattern (pull payments).
-- ERC: ERC-721.
+- Patternuri OOP: interfata `IEventTicket`, mostenire (ERC721, Ownable2Step, EIP712, ReentrancyGuard), withdrawal pattern (pull payments).
+- ERC / standarde: ERC-721, EIP-712 (semnatura tipizata la check-in), ERC-1271 (wallet-uri smart contract, ex. Safe).
 - Oracol: `EventPriceOracle` (Chainlink ETH/USD, doar pentru afisare; local foloseste `MockV3Aggregator`).
-- IPFS: `metadataURI` salvat per eveniment; in UI apare link catre gateway. Incarcarea efectiva pe IPFS nu este automatizata.
+- IPFS: `metadataURI` salvat per eveniment; in UI apare link catre gateway. Scriptul `npm run upload:metadata` incarca JSON-ul pe un nod IPFS (kubo) sau Pinata si afiseaza `ipfs://<cid>`; testat doar cu servere mock.
 
 ## 3. Partea 2 - aplicatia web
 
@@ -50,11 +50,23 @@ Scenariu in browser, in ordine:
 6. **Update / Cancel listing** (~43k / ~30k gas), apoi listeaza din nou.
 7. **Revanzare** (cont 2): `Buy` in Marketplace (~84k gas). Contul 1 apasa `Withdraw proceeds` (~33k gas), contul 0 apasa `Withdraw fees` (~37k gas).
 8. **Refund**: pe un eveniment anulat, `Claim refund` (~53k gas).
-9. **Check-in**: cont 1 `Sign check-in`; cont 3 (verifier) lipeste semnatura in `Submit check-in`. A doua incercare esueaza cu `AlreadyCheckedIn`, un cont care nu e verifier cu `NotVerifier` (erori custom decodate in UI).
+9. **Check-in**: cont 1 `Sign check-in` (MetaMask arata campurile eveniment/bilet/deadline, nu un hash opac, deoarece e EIP-712); cont 3 (verifier) lipeste semnatura in `Submit check-in`. A doua incercare esueaza cu `AlreadyCheckedIn`, un cont care nu e verifier cu `NotVerifier` (erori custom decodate in UI).
 10. **Evenimente live**: tab-ul Activity se actualizeaza dupa fiecare tranzactie.
 
 ## 4. Ce a fost verificat si ce nu
 
 - Verificat manual in browser cu un wallet simulat pe Anvil: conectare, schimbare cont/retea, deconectare, creare eveniment, cumparare, listare, plafon, update/cancel listing, revanzare, retragere incasari si comisioane, refund, check-in, erori custom.
-- Teste automate: 44 trec (`npm test`).
-- Neverificat: rularea pe Sepolia real, MetaMask real (nu wallet simulat), incarcare IPFS.
+- Teste automate: 63 trec (`npm test`).
+- Neverificat: rularea pe Sepolia real, MetaMask real (nu wallet simulat), incarcare IPFS reala.
+
+## 5. Intrebari probabile
+
+- **De ce nu se poate transfera biletul direct?** `_update` blocheaza orice transfer care nu vine de la marketplace; astfel plafonul la valoarea nominala nu poate fi ocolit prin transfer simplu (OTC).
+- **Cine plateste comisionul si cat poate fi?** Vanzatorul, maximum 10%. Procentul este salvat in listing la momentul listarii si poate doar sa scada, deci owner-ul nu il poate mari dupa ce cineva a listat.
+- **Ce se intampla daca evenimentul e anulat?** Fiecare detinator isi cere refund-ul (pull payment); biletul se arde si se plateste valoarea nominala detinatorului curent, indiferent cat a platit la revanzare. Incasarile nu mai pot fi retrase de organizator.
+- **Cum se previne reentranta?** `nonReentrant` pe toate functiile care trimit ETH, stare actualizata inainte de transfer (CEI), plati pull; exista un contract atacator in teste.
+- **De ce EIP-712 si nu `personal_sign`?** Wallet-ul afiseaza campurile semnate, iar domeniul leaga semnatura de lant si contract; hash-ul opac din varianta veche era o problema de UX si de securitate.
+- **Ce rol are ERC-1271?** Permite ca detinatorul biletului sa fie un smart-contract wallet (Safe etc.); `SignatureChecker` verifica fie ECDSA, fie `isValidSignature`.
+- **Ce face oracolul?** Citeste ETH/USD de la Chainlink doar pentru afisare; nicio logica de fonduri nu depinde de el. UI-ul arata varsta pretului si il marcheaza "stale" dupa 3 ore.
+- **Ce se intampla daca owner-ul isi pierde cheia?** `renounceOwnership` este dezactivat si transferul se face in doi pasi (`transferOwnership` + `acceptOwnership`), dar cheia pierduta ramane o limita: modelul de incredere este un singur organizator.
+- **A fost auditat?** Doar auto-revizuire (`AUDIT.md`); fara Slither sau fuzzing.

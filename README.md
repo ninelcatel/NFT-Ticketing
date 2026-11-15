@@ -6,7 +6,7 @@ Contracts live in `contracts/`, tests in `test/`, local deployment scripts in `s
 
 ## Setup
 
-You need Node 26 or newer and Foundry for Anvil.
+You need Node 20 or newer (tested on Node 25.8; Hardhat 2 prints a support warning on very new Node versions, it still works) and Foundry for Anvil.
 
 ```bash
 npm install
@@ -91,7 +91,7 @@ What the app covers:
 
 ## Check-in
 
-The holder signs the digest returned by `checkinDigest`. The event verifier submits it with `checkIn`.
+The holder signs EIP-712 typed data (`CheckIn(eventId, ticketId, holder, nonce, deadline)`) under the domain `EventTicket` / `1` / chain id / contract address, so the wallet shows the ticket, event and deadline instead of an opaque hash. The event verifier submits the signature with `checkIn`. The contract checks it with OpenZeppelin `SignatureChecker`, so contract wallets that implement ERC-1271 (for example Safe) can hold and check in tickets too. Each digest is single-use.
 
 ```bash
 RPC_URL=http://127.0.0.1:8545 \
@@ -100,16 +100,30 @@ HOLDER_PRIVATE_KEY=0x... \
 node scripts/sign-checkin.js 1 12345
 ```
 
-The script prints the ticket id, nonce, deadline, holder and signature.
+The script prints the ticket id, nonce, deadline, holder and signature. `checkinDigest(ticketId, nonce, deadline)` returns the typed-data hash the contract verifies.
+
+## Event metadata on IPFS
+
+`metadata/example-event.json` shows the metadata format (ERC-721 style: name, description, image, attributes). To pin a file and get the URI for the "Metadata URI" field:
+
+```bash
+IPFS_API_URL=http://127.0.0.1:5001 npm run upload:metadata -- metadata/my-event.json   # local IPFS (kubo) node
+PINATA_JWT=... npm run upload:metadata -- metadata/my-event.json                        # Pinata
+```
+
+It prints `ipfs://<cid>` and a gateway link. The script was tested against local mock servers that imitate both APIs; it has not been run against a real IPFS node or Pinata account.
 
 ## Contracts
 
 - `EventTicket.sol`: events, ticket sales, refunds, check-in and transfers.
 - `TicketMarketplace.sol`: capped resale and fee handling.
 - `EventPriceOracle.sol`: reads a Chainlink ETH/USD feed. Only used for display.
-- `TicketLib.sol`: pure helpers for caps, fees and signatures.
+- `TicketLib.sol`: pure helpers for caps, fees and the EIP-712 struct hash.
+- `mocks/`: Chainlink feed mock, reentrancy attacker and an ERC-1271 wallet, used by tests only.
 
 A few rules are enforced on-chain: primary sale funds stay in the ticket contract until the event ends, tickets cannot be transferred outside the marketplace, and a used check-in signature cannot be replayed.
+
+Hardening that came out of the self-review in `AUDIT.md`: ownership uses `Ownable2Step` (the new owner must accept) and `renounceOwnership` is disabled on both contracts, so escrowed proceeds cannot be locked by a mistake; the marketplace fee is stored in the listing when it is created and can only go down afterwards; check-in uses EIP-712 and ERC-1271 instead of a raw `personal_sign` hash; the UI shows the age of the oracle price and flags it when stale.
 
 ## Requirement coverage
 
@@ -122,12 +136,12 @@ A few rules are enforced on-chain: primary sale funds stay in the ticket contrac
 | ETH transfers | primary sales, refunds, organizer withdrawal, resale purchase, seller and fee withdrawals |
 | Contract interaction | marketplace calls `IEventTicket`; ticket contracts call `TicketLib` |
 | Local deployment | `scripts/deploy.js` on Anvil, optional Sepolia config |
-| Library | `TicketLib` for caps, fees and digests |
-| Tests | five Hardhat suites, also run against Anvil |
+| Library | `TicketLib` for caps, fees and the check-in struct hash |
+| Tests | Hardhat suites (unit, edge cases, gas, reentrancy, ERC-1271), also run against Anvil |
 | OOP patterns | interface, inheritance, library and withdrawal patterns |
-| ERC standard | ERC-721 through OpenZeppelin, ERC-165 support |
+| ERC standard | ERC-721 through OpenZeppelin, ERC-165, EIP-712 typed signatures, ERC-1271 contract wallets |
 | Oracle | `EventPriceOracle` reads a Chainlink feed, mock feed for local runs |
-| Decentralized storage | event metadata URI and IPFS gateway link in the UI |
+| Decentralized storage | event metadata URI, IPFS gateway link in the UI, `npm run upload:metadata` (kubo or Pinata) |
 | Web3 provider, account and balance | wallet panel using `BrowserProvider`, chain check and ETH balance |
 | Transaction calls | create, buy, list, resell, refund, withdraw and check-in actions |
 | Event handling | live contract listeners plus a history query feed |
