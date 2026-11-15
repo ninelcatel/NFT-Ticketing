@@ -336,7 +336,7 @@
       showStatus(
         "success",
         `${label} confirmed`,
-        `Block ${receipt.blockNumber} | gas ${receipt.gasUsed} | ${formatEth(cost)} ETH at ${gasPrice} wei`,
+        `Block ${receipt.blockNumber} | gas ${receipt.gasUsed} | ${formatEth(cost, 8)} ETH at ${gasPrice} wei`,
       );
     } catch (err) {
       showStatus("error", `${label} failed`, describeError(err));
