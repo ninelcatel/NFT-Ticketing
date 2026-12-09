@@ -2,7 +2,7 @@
 
 Course project for NFT event tickets. Each ticket is an ERC-721 token. The holder signs a typed message to check in, resale is only possible through the marketplace and capped at face value, and cancelled events pay refunds with a pull pattern.
 
-Contracts are in `contracts/`, tests in `test/`, scripts in `scripts/`, and the web app in `web/`. The app is plain HTML, CSS and JavaScript with a vendored ethers v6 bundle, so there is no build step.
+Contracts are in `contracts/`, tests in `test/`, scripts in `scripts/`, and the web app in `web/`. The app is plain HTML, CSS and JavaScript with ethers v6 loaded from `node_modules` (`npm run web` copies the bundle to `web/vendor/`), so there is no build step.
 
 ## Setup
 
