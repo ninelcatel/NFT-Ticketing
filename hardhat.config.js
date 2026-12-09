@@ -1,7 +1,6 @@
 require("@nomicfoundation/hardhat-ethers");
 require("@nomicfoundation/hardhat-chai-matchers");
 require("@nomicfoundation/hardhat-network-helpers");
-require("@nomicfoundation/hardhat-verify");
 
 // optional .env support without an extra dependency (Node 20.12+)
 try {
@@ -32,7 +31,7 @@ extendEnvironment((hre) => {
   HardhatEthersSigner.prototype.__waitsForReceipt = true;
 });
 
-const { SEPOLIA_RPC_URL, SEPOLIA_PRIVATE_KEY, ETHERSCAN_API_KEY } = process.env;
+const { SEPOLIA_RPC_URL, SEPOLIA_PRIVATE_KEY } = process.env;
 
 module.exports = {
   solidity: {
@@ -61,8 +60,6 @@ module.exports = {
         }
       : {}),
   },
-  etherscan: { apiKey: ETHERSCAN_API_KEY || "" },
-  sourcify: { enabled: false },
   mocha: {
     timeout: 60000,
   },

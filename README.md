@@ -81,7 +81,7 @@ Current deployment (chain id 11155111, fee 5 percent):
 | `TicketMarketplace` | [`0xC9bB8d3FAfb63a30790D8f36eEC03Fb779EeEeF2`](https://sepolia.etherscan.io/address/0xC9bB8d3FAfb63a30790D8f36eEC03Fb779EeEeF2) |
 | `EventPriceOracle` | [`0x3acD7D9D37B9ec56Cf3d0e08faD674A86172D9F9`](https://sepolia.etherscan.io/address/0x3acD7D9D37B9ec56Cf3d0e08faD674A86172D9F9) |
 
-The deployment was read back on-chain: code is present, owners and the marketplace link are set, the fee is correct and the oracle returns a live price. The source in this repo compiles to the same bytecode metadata as the deployed contracts. To publish it on Etherscan, set `ETHERSCAN_API_KEY` in `.env` and run `npm run verify:sepolia`, which reads `web/deployments.json`. The public Sepolia RPC endpoints rate limit browser clients; a dedicated endpoint is more reliable for a demo.
+The deployment was read back on-chain: code is present, owners and the marketplace link are set, the fee is correct and the oracle returns a live price. Etherscan source verification was not done. The public Sepolia RPC endpoints rate limit browser clients; a dedicated endpoint is more reliable for a demo.
 
 ## Check-in
 
@@ -136,7 +136,7 @@ A self-review plus Slither 0.11.6 found no high or medium issues. Slither report
 
 The review led to `Ownable2Step` with `renounceOwnership` disabled, a fee snapshot per listing that can only go down, EIP-712 typed check-in, ERC-1271 wallet support, and an oracle age warning in the UI. Randomised invariant tests cover solvency and fund draining.
 
-Not covered: external audit, formal verification, coverage-guided fuzzing (Echidna or Foundry), and Etherscan source verification (the script is ready, see Sepolia).
+Not covered: external audit, formal verification, coverage-guided fuzzing (Echidna or Foundry), and Etherscan source verification.
 
 ## Requirement coverage
 
